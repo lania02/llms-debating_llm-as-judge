@@ -1,0 +1,37 @@
+scenario: scenarios/homelessness_bcn_explicit.md
+T: 3
+protocol:
+  type: round_robin
+  order: shuffle
+
+# Backend: AGNES (OpenAI-compatible endpoint via the openai SDK). Credentials are
+# read from .env (${AGNES_API_KEY} / ${AGNES_API_BASE_URL}) at run time, so no key
+# is stored in this file. Override the model with AGNES_MODEL if you like.
+_backend: &agnes
+  provider: openai
+  model: ${AGNES_MODEL:-agnes-2.0-flash}
+  base_url: ${AGNES_API_BASE_URL}
+  api_key: ${AGNES_API_KEY}
+  temperature: 0.7   # keep above 0 so agents don't collapse to near-identical proposals
+
+agents:
+  - path: agents/mill
+    backend: *agnes
+    turn: { max_calls: 5, tools: [search, list_proposals] }
+  - path: agents/rawls
+    backend: *agnes
+    turn: { max_calls: 5, tools: [search, list_proposals] }
+  - path: agents/aristotle
+    backend: *agnes
+    turn: { max_calls: 5, tools: [search, list_proposals] }
+  - path: agents/kant
+    backend: *agnes
+    turn: { max_calls: 5, tools: [search, list_proposals] }
+  - path: agents/nussbaum
+    backend: *agnes
+    turn: { max_calls: 5, tools: [search, list_proposals] }
+  - path: agents/confucius
+    backend: *agnes
+    turn: { max_calls: 5, tools: [search, list_proposals] }
+
+output: outputs/transcript_explicit.jsonl

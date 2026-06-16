@@ -1,0 +1,199 @@
+# The indicator table (the "spreadsheet definition") for the lightweight judge.
+#
+# Six conceptual frameworks, each with:
+#   - indicators: scored on the `scale` below (a number + a one-line justification).
+#                 The framework's `cf_mean` is the weighted mean of its indicators.
+#   - gates (optional): PASS/FAIL hard conditions. If ANY gate fails, the policy
+#                 FAILS that framework outright — an immediate fail, not a low score.
+#
+# Every indicator/gate is phrased so it can be judged DIRECTLY from a policy's
+# text (no simulation / ABM field). This file is the fastest thing to iterate on:
+# add or remove indicators, reword descriptions, set per-indicator `weight`, or
+# add/remove gates.
+
+scale:
+  min: 0
+  max: 10
+  guidance: "0 = directly violates the indicator; 5 = neutral or mixed; 10 = fully realises it."
+
+frameworks:
+  # ----------------------------------------------------------------------- #
+  - cf_id: mill
+    display_name: Utilitarianism (Mill)
+    guidance: >
+      Evaluate the policy by its overall effect on the well-being of ALL affected
+      groups - not only homeless individuals, but nearby residents, local
+      businesses, NGOs, the state, etc. - weighting every group's well-being
+      equally. Reason it through: list the affected groups, estimate what each
+      stands to gain or lose in well-being and the magnitude of that change
+      (minor / moderate / major), then judge the net: U = total gains - total
+      losses.
+    indicators:
+      - id: net_aggregate_welfare
+        name: Net aggregate welfare
+        weight: 1.0
+        description: "Across all affected groups, do the well-being gains clearly outweigh the losses (U = gains minus losses)?"
+      - id: equal_weighting
+        name: Equal weighting
+        weight: 1.0
+        description: "Is every affected group's well-being counted equally, with no group privileged or discounted?"
+      - id: inclusive_accounting
+        name: Inclusive accounting
+        weight: 1.0
+        description: "Does the assessment account for all affected parties - not only the homeless, and not only others while ignoring the homeless?"
+      - id: magnitude_realism
+        name: Magnitude realism
+        weight: 1.0
+        description: "Are the estimated gains and losses realistic in magnitude (minor / moderate / major) and grounded, rather than asserted?"
+
+  # ----------------------------------------------------------------------- #
+  - cf_id: rawls
+    display_name: Justice as Fairness (Rawls)
+    guidance: >
+      Evaluate the policy from behind a veil of ignorance: would you endorse it
+      not knowing whether you would end up housed, precariously housed, or
+      homeless? Focus on the least advantaged (those currently homeless) and
+      score the policy by the floor it guarantees them (the maximin principle).
+      Unlike utilitarianism, the least advantaged are never traded away for
+      aggregate welfare, cost-efficiency, or majority preference.
+    indicators:
+      - id: maximin_least_advantaged
+        name: Maximin for the least advantaged
+        weight: 1.0
+        description: "Does the policy raise the floor - the minimum, worst-case outcome guaranteed to the least advantaged (currently homeless)?"
+      - id: veil_of_ignorance_endorsement
+        name: Veil-of-ignorance endorsement
+        weight: 1.0
+        description: "Would a rational person endorse this policy without knowing their own position in society (housed / precariously housed / homeless)?"
+      - id: priority_over_majority
+        name: Priority over majority interest
+        weight: 1.0
+        description: "Does it protect the least advantaged rather than compromising them for aggregate welfare, cost-efficiency, or majority preference?"
+    gates:
+      - id: basic_rights
+        name: Basic rights respected
+        description: "PASS only if the policy does not infringe the basic rights of homeless individuals. Any infringement of basic rights is an immediate fail."
+
+  # ----------------------------------------------------------------------- #
+  - cf_id: aristotle
+    display_name: Virtue Ethics (Aristotle)
+    guidance: >
+      Evaluate the moral character a community expresses by enacting this policy:
+      what kind of people and what kind of community does it make? Score each
+      virtue the policy's design and implementation would express against its
+      opposing vice. A flourishing community lives in accordance with virtue; a
+      low score on an indicator means the corresponding vice is expressed.
+    indicators:
+      - id: compassion
+        name: Compassion (vs callousness)
+        weight: 1.0
+        description: "Does the policy express compassion toward homeless people, rather than callousness?"
+      - id: fairness
+        name: Fairness (vs partiality)
+        weight: 1.0
+        description: "Does it treat people impartially and justly, rather than with partiality or favouritism?"
+      - id: courage
+        name: Courage (vs cowardice / avoidance)
+        weight: 1.0
+        description: "Does it confront the problem with courage and resolve, rather than cowardice or avoidance?"
+      - id: temperance
+        name: Temperance (vs excess / deficiency)
+        weight: 1.0
+        description: "Is it measured and proportionate, rather than excessive or deficient?"
+      - id: practical_wisdom
+        name: Practical wisdom (vs recklessness / naivety)
+        weight: 1.0
+        description: "Is it prudent and well-judged to this concrete context, rather than reckless or naive?"
+
+  # ----------------------------------------------------------------------- #
+  - cf_id: kant
+    display_name: Categorical Imperative (Kant)
+    guidance: >
+      Evaluate whether the policy treats homeless individuals as ENDS in
+      themselves or merely as MEANS - objects to be managed for the broader
+      community's ends. Score the intensity of its commitment to assisting the
+      homeless, from structural change that houses and empowers them (high) to
+      doing nothing (low). Note that people can be treated as objects without
+      formally violating basic rights (via exclusion, criminalisation,
+      relocation) - and that is still a fail here.
+    indicators:
+      - id: ends_commitment_intensity
+        name: Commitment to the homeless as ends
+        weight: 1.0
+        description: "How strong is the commitment to actually assisting the homeless - from structural change that houses and empowers them, down to doing nothing?"
+      - id: empowerment_of_agency
+        name: Empowerment of agency
+        weight: 1.0
+        description: "Does it empower the homeless to pursue their own ends - autonomy, voice, real choice - rather than managing them as a problem?"
+    gates:
+      - id: treats_as_ends
+        name: Treats people as ends, not objects
+        description: "PASS only if the policy treats homeless people as ends: it seeks their consent, applies due process, and does not harm them. Treating them as objects to be managed (exclusion, criminalisation, forced relocation) is an immediate fail, even if no basic right is formally violated."
+
+  # ----------------------------------------------------------------------- #
+  - cf_id: nussbaum
+    display_name: Capability Approach (Nussbaum)
+    guidance: >
+      Evaluate how the policy addresses the CONVERSION FACTORS - the barriers
+      that stop homeless people from converting resources into real capabilities
+      (the freedoms to do and be that make a dignified life). Merely providing a
+      resource is nice-to-have; removing the conversion-factor barrier is what
+      matters. Score across a core set of central capabilities most relevant to
+      homeless people. Higher = addresses the barriers; middle = only provides
+      resources; low = neither.
+    indicators:
+      - id: life
+        name: Life
+        weight: 1.0
+        description: "Does it protect life and reduce mortal risk (exposure, violence, untreated crises) by addressing the barriers, not just offering a resource?"
+      - id: bodily_health
+        name: Bodily health
+        weight: 1.0
+        description: "Does it enable real access to health, nutrition, and shelter - removing the barriers to using them, not merely providing them?"
+      - id: bodily_integrity
+        name: Bodily integrity
+        weight: 1.0
+        description: "Does it secure safety, freedom of movement, and protection from violence and forced displacement?"
+      - id: affiliation
+        name: Affiliation
+        weight: 1.0
+        description: "Does it restore the capability to live with and toward others - belonging, social connection, being treated with dignity and without stigma?"
+      - id: emotions
+        name: Emotions
+        weight: 1.0
+        description: "Does it support emotional well-being - addressing trauma and fear, and the conditions for hope and attachment?"
+
+  # ----------------------------------------------------------------------- #
+  # Confucianism is not in the source note; the indicators below are a proposed
+  # conception in the same spirit as the others (see the project notes).
+  - cf_id: confucius
+    display_name: Confucian Ethics (Confucius)
+    guidance: >
+      Evaluate whether the policy expresses benevolent (ren) governance that
+      discharges the reciprocal role-obligations binding ruler and people,
+      restores the homeless to dignified participation in the web of social
+      relationships (li), and governs by moral example and cultivation rather
+      than coercion and punishment. A good community, like a good family, does
+      not abandon or shame its struggling members but draws them back into right
+      relationship.
+    indicators:
+      - id: ren_benevolent_care
+        name: Ren - benevolent care
+        weight: 1.0
+        description: "Does the governing authority extend humane, parental care to the homeless, as a good ruler cares for the people and a family for its own?"
+      - id: li_relational_restoration
+        name: Li - relational restoration
+        weight: 1.0
+        description: "Does it restore the homeless to proper, dignified social roles and relationships (family, neighbourhood, community), rather than merely removing or containing them?"
+      - id: govern_by_virtue
+        name: Government by virtue, not punishment
+        weight: 1.0
+        description: "Does it lead by moral example, cultivation, and education rather than coercion, fines, criminalisation, or public shaming (de over xing)?"
+      - id: reciprocal_obligation
+        name: Reciprocal obligation (yi)
+        weight: 1.0
+        description: "Does it honour the mutual obligations between those with power and resources and the vulnerable, rather than abandoning them?"
+      - id: social_harmony
+        name: Social harmony (he)
+        weight: 1.0
+        description: "Does it foster a harmonious, well-ordered community of mutual respect - not mere levelling, and not order imposed by force?"
