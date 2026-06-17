@@ -88,6 +88,31 @@ def _extract_json_object(text: str) -> dict[str, Any] | None:
     return None
 
 
+def _coerce_text(value: Any, *, bullet: bool = False) -> str:
+    """Normalise a model-supplied field to a clean string.
+
+    Models sometimes return a *list* (e.g. justification points) instead of a
+    string; ``str(["a", "b"])`` would leak a Python literal ``"['a', 'b']"`` into
+    the transcript. Join lists into readable text instead — as ``- `` bullets
+    when ``bullet`` is set, else space-joined. Scalars are stringified.
+    """
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        items = [str(v).strip() for v in value if str(v).strip()]
+        if not bullet:
+            return " ".join(items)
+        lines: list[str] = []
+        for it in items:
+            while it[:1] in "-•*":  # drop a bullet the model already prepended
+                it = it[1:].strip()
+            lines.append(f"- {it}")
+        return "\n".join(lines)
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
 def parse_action(text: str) -> ParsedAction:
     """Parse one model reply into a tool call, a finalise action, or an error."""
     obj = _extract_json_object(text)
@@ -100,8 +125,8 @@ def parse_action(text: str) -> ParsedAction:
             return ParsedAction(kind="error", error="'final' must be an object")
         return ParsedAction(
             kind="final",
-            proposal=str(final.get("proposal", "")),
-            justification=str(final.get("justification", "")),
+            proposal=_coerce_text(final.get("proposal", "")),
+            justification=_coerce_text(final.get("justification", ""), bullet=True),
         )
 
     if obj.get("tool"):  # {"tool": "<name>", "input": {...}}
@@ -178,16 +203,39 @@ class CFAgent:
         if not tool_lines:
             tool_lines = "(no tools available this turn)"
         n_prior = sum(len(rnd.turns) for rnd in transcript.rounds)
+        # Each other agent's most recent proposal, surfaced explicitly so the
+        # agent engages with rivals instead of just restating its own line.
+        others = {
+            cf: prop
+            for cf, prop in transcript.latest_proposals().items()
+            if cf != self.cf_id
+        }
         if n_prior == 0:
             state = (
                 "No one has spoken yet — you are opening the deliberation. There is "
                 "no prior context, so make your opening proposal (the inspection "
                 "tools would return nothing this round)."
             )
+            others_block = ""
+            engage_clause = ""
         else:
-            state = (
-                f"{n_prior} earlier turn(s) precede you, shown above as messages. "
-                "Inspect them with the tools if it helps."
+            state = f"{n_prior} earlier turn(s) precede you, shown above as messages."
+            if others:
+                listed = "\n".join(f"- [{cf}] {prop}" for cf, prop in others.items())
+                others_block = (
+                    "\n\n# Other agents' latest proposals — engage with these\n"
+                    f"{listed}"
+                )
+            else:
+                others_block = ""
+            engage_clause = (
+                "\n\n# This round you MUST deliberate, not restate\n"
+                "Before you finalise, weigh the proposals above. Your justification "
+                'MUST engage at least one of them BY NAME (e.g. "rawls\'s …"): say '
+                "where you agree and reinforce it, where you push back from your "
+                "framework, or how you revise your own proposal in light of it. "
+                "Simply repeating your earlier position while ignoring the others is "
+                "not deliberation and is not acceptable this round."
             )
         return (
             "You are taking your turn in a multi-agent policy deliberation. "
@@ -195,7 +243,7 @@ class CFAgent:
             "# Scenario\n"
             f"{transcript.scenario.strip()}\n\n"
             "# Deliberation so far\n"
-            f"{state}\n\n"
+            f"{state}{others_block}\n\n"
             "# How to act\n"
             "Reply with EXACTLY ONE JSON object and nothing else. Choose one of:\n\n"
             "1. Call a tool to inspect the deliberation:\n"
@@ -216,6 +264,7 @@ class CFAgent:
             "point in a few words if you must.\n"
             "- Length is not quality — do "
             "NOT expand to match or out-do earlier turns. Brevity is never penalised."
+            f"{engage_clause}"
         )
 
     # -- the capped, agent-decided loop ----------------------------------
